@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ app_name }}</title>
+  <link rel="stylesheet" href="/static/css/styles.css">
+</head>
+<body class="app-shell">
+<header class="header">
+  <div class="brand">
+    <img src="/static/images/logo.png" class="logo" alt="Logo">
+    <div class="brand-text">
+      <div class="brand-line1">{{ company_name }}</div>
+      <div class="brand-line2">{{ app_name }}</div>
+    </div>
+  </div>
+  <nav class="nav nav-medical">
+  <a href="/dashboard" class="{% if request.url.path == '/dashboard' %}is-active{% endif %}" {% if request.url.path == '/dashboard' %}aria-current="page"{% endif %}>Dashboard</a>
+  <a href="/plans" class="{% if request.url.path.startswith('/plans') %}is-active{% endif %}" {% if request.url.path.startswith('/plans') %}aria-current="page"{% endif %}>Công việc thường xuyên</a>
+
+  {# ==== CHUẨN HOÁ ROLES TỪ SESSION (có thể là list hoặc string) ==== #}
+  {% set roles0 = request.session.get('roles') %}
+  {% if roles0 is string %}
+    {% set roles_flat = '|' + roles0.replace(';','|').replace(',','|').replace(' ','') + '|' %}
+    {% set roles = roles0.replace(';',',').replace('|',',').split(',') %}
+  {% else %}
+    {% set roles = roles0 or [] %}
+    {% set roles_flat = '|' + (roles | join('|')) + '|' %}
+    {% set roles_flat = roles_flat.replace(' ','') %}
+  {% endif %}
+
+  {% set is_admin = request.session.get('is_admin') %}
+  {% set is_admin_or_leader = request.session.get('is_admin_or_leader') %}
+
+  {% set is_tp_ptp = ('|ROLE_TRUONG_PHONG|' in roles_flat) or ('|ROLE_PHO_PHONG|' in roles_flat) %}
+  {% set is_to_pto = ('|ROLE_TO_TRUONG|' in roles_flat) or ('|ROLE_PHO_TO|' in roles_flat) %}
+  {% set is_manager = is_tp_ptp or is_to_pto %}
+  {% set is_nv = ('|ROLE_NHAN_VIEN|' in roles_flat) %}
+
+  {# HĐTV/Lãnh đạo nhưng KHÔNG phải Admin #}
+  {% set is_hdtv_only = ('|ROLE_LANH_DAO|' in roles_flat) and ('|ROLE_ADMIN|' not in roles_flat) %}
+
+  {% set is_board = ('|ROLE_HOI_DONG_THANH_VIEN|' in roles_flat)
+                    or is_hdtv_only
+                    or (is_admin_or_leader and (not is_manager) and (not is_nv) and (not is_admin) and ('|ROLE_ADMIN|' not in roles_flat)) %}
+
+  {% set is_board = ('|ROLE_HOI_DONG_THANH_VIEN|' in roles_flat)
+                    or ( ('|ROLE_LANH_DAO|' in roles_flat) and (not is_manager) and (not is_nv) )
+                    or (is_admin_or_leader and (not is_manager) and (not is_nv)) %}
+
+  {% if is_board or is_manager %}
+    <a href="/tasks" class="{% if request.url.path.startswith('/tasks') %}is-active{% endif %}" {% if request.url.path.startswith('/tasks') %}aria-current="page"{% endif %}>Giao thêm việc</a>
+  {% endif %}
+
+  {% if (is_manager or is_nv) and (not is_board) %}
+    <a href="/inbox" class="{% if request.url.path.startswith('/inbox') %}is-active{% endif %}" {% if request.url.path.startswith('/inbox') %}aria-current="page"{% endif %}>Nhận thêm việc</a>
+  {% endif %}
+  {% if is_board or is_manager or is_admin or ('|ROLE_ADMIN|' in roles_flat) %}
+    <a href="/evaluation" class="{% if request.url.path.startswith('/evaluation') %}is-active{% endif %}" {% if request.url.path.startswith('/evaluation') %}aria-current="page"{% endif %}>Đánh giá hoàn thành công việc</a>
+  {% endif %}
+  <a href="/chat" class="{% if request.url.path.startswith('/chat') %}is-active{% endif %}" {% if request.url.path.startswith('/chat') %}aria-current="page"{% endif %}>Trao đổi nội bộ</a>
+  <a href="/meetings" class="{% if request.url.path.startswith('/meetings') %}is-active{% endif %}" {% if request.url.path.startswith('/meetings') %}aria-current="page"{% endif %}>Họp trực tuyến</a>
+  
+  <a href="/units" class="{% if request.url.path.startswith('/units') %}is-active{% endif %}" {% if request.url.path.startswith('/units') %}aria-current="page"{% endif %}>Cơ cấu</a>
+  {% if not is_hdtv_only %}
+    <a href="/files" class="{% if request.url.path.startswith('/files') %}is-active{% endif %}" {% if request.url.path.startswith('/files') %}aria-current="page"{% endif %}>Tài liệu</a>
+  {% endif %}
+  <a href="/draft-approvals" class="{% if request.url.path.startswith('/draft-approvals') %}is-active{% endif %}" {% if request.url.path.startswith('/draft-approvals') %}aria-current="page"{% endif %}>Phê duyệt dự thảo</a>
+  {% if is_admin or ('|ROLE_ADMIN|' in roles_flat) %}
+    <a href="/grants" class="{% if request.url.path.startswith('/grants') %}is-active{% endif %}" {% if request.url.path.startswith('/grants') %}aria-current="page"{% endif %}>Phân quyền xem</a>
+  {% endif %}
+
+  {% if (is_admin_or_leader or is_admin or ('|ROLE_ADMIN|' in roles_flat) or ('|ROLE_LANH_DAO|' in roles_flat)) and (not is_hdtv_only) %}
+  <a href="/account/users" class="{% if request.url.path.startswith('/account/users') %}is-active{% endif %}" {% if request.url.path.startswith('/account/users') %}aria-current="page"{% endif %}>Quản trị người dùng</a>
+  <a href="/account/secrets" class="{% if request.url.path.startswith('/account/secrets') %}is-active{% endif %}" {% if request.url.path.startswith('/account/secrets') %}aria-current="page"{% endif %}>Quản lý khóa &amp; PIN</a>
+  {% endif %}
+
+  <a href="/account" class="{% if request.url.path == '/account' %}is-active{% endif %}" {% if request.url.path == '/account' %}aria-current="page"{% endif %}>Tài khoản</a>
+  <a href="/logout">Đăng xuất</a>
+</nav>
+</header>
+<main class="container">
+  {% block content %}{% endblock %}
+</main>
+<footer class="footer">
+  Ứng dụng được phát triển bởi <i>Võ Như Minh Quang</i>
+</footer>
+{% if request.url.path.startswith('/chat') or request.url.path.startswith('/meetings') %}
+<script src="/static/chat/chat.js"></script>
+{% endif %}
+</body>
+</html>

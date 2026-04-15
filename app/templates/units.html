@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <h2>Cơ cấu tổ chức</h2>
+  <form method="post" action="/units/create" class="row">
+    <div>
+      <label>Tên đơn vị</label>
+      <input type="text" name="ten_don_vi" required>
+    </div>
+
+    <div>
+      <label>Cấp độ</label>
+      <select name="cap_do" id="cap_do" required {% if not can_create %}disabled{% endif %}>
+        {% if create_scope == "ALL" %}
+          <option value="2" selected>Phòng</option>
+          <option value="3">Tổ</option>
+        {% elif create_scope == "TEAM_ONLY" %}
+          <option value="3" selected>Tổ</option>
+        {% else %}
+          <option value="">Không có quyền thêm</option>
+        {% endif %}
+      </select>
+    </div>
+
+    <div>
+      <label>Đơn vị cha</label>
+      <select name="parent_id" id="parent_id" required {% if not can_create %}disabled{% endif %}>
+        <option value="">-- Chọn đơn vị cha --</option>
+      </select>
+    </div>
+
+    <script>
+    window.CREATE_SCOPE = "{{ create_scope or 'NONE' }}";
+
+    window.ROOT_OPTIONS = [
+      {% for root in root_options %}
+        { id: "{{ root.id }}", ten_don_vi: "{{ root.ten_don_vi }}" }{% if not loop.last %},{% endif %}
+      {% endfor %}
+    ];
+
+    window.ROOM_OPTIONS = [
+      {% for room in room_options %}
+        { id: "{{ room.id }}", ten_don_vi: "{{ room.ten_don_vi }}" }{% if not loop.last %},{% endif %}
+      {% endfor %}
+    ];
+    </script>
+
+    {% if can_create %}
+      <button type="submit">Thêm</button>
+    {% else %}
+      <button type="button" disabled title="Bạn không có quyền thêm đơn vị">Thêm</button>
+    {% endif %}
+  </form>
+
+  <table class="table">
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Tên đơn vị</th>
+        <th>Loại</th>
+        <th>Đơn vị cha</th>
+        <th>Path</th>
+        <th>Trạng thái</th>
+        <th>Đổi tên</th>
+        <th>Thu hồi</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for u in units %}
+      <tr>
+        <td>{{ u.id }}</td>
+        <td>{{ u.ten_don_vi }}</td>
+        <td>{{ u.unit_type_label }}</td>
+        <td>
+          {% if u.parent_name %}
+            {{ u.parent_name }}
+          {% else %}
+            -
+          {% endif %}
+        </td>
+        <td>{{ u.path }}</td>
+        <td>{{ u.trang_thai }}</td>
+
+        <td>
+          {% if u.can_manage %}
+            <form method="post" action="/units/rename">
+              <input type="hidden" name="unit_id" value="{{ u.id }}">
+              <input type="text" name="ten_don_vi_moi" placeholder="Tên mới">
+              <button>Đổi</button>
+            </form>
+          {% else %}
+            <input type="text" placeholder="Tên mới" disabled>
+            <button type="button" disabled title="Không có quyền đổi tên">Đổi</button>
+          {% endif %}
+        </td>
+
+        <td>
+          {% if u.can_manage %}
+            <form method="post" action="/units/retire">
+              <input type="hidden" name="unit_id" value="{{ u.id }}">
+              <input type="text" name="reason" placeholder="Lý do">
+              <button>Thu hồi</button>
+            </form>
+          {% else %}
+            <input type="text" placeholder="Lý do" disabled>
+            <button type="button" disabled title="Không có quyền thu hồi">Thu hồi</button>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const capDo = document.getElementById("cap_do");
+  const parentId = document.getElementById("parent_id");
+  const rootOptions = window.ROOT_OPTIONS || [];
+  const roomOptions = window.ROOM_OPTIONS || [];
+  const createScope = window.CREATE_SCOPE || "NONE";
+
+  function renderParentOptions(options, placeholder) {
+    if (!parentId) return;
+
+    const currentValue = parentId.value || "";
+    parentId.innerHTML = "";
+
+    const defaultOpt = document.createElement("option");
+    defaultOpt.value = "";
+    defaultOpt.textContent = placeholder;
+    parentId.appendChild(defaultOpt);
+
+    options.forEach(function (item) {
+      const opt = document.createElement("option");
+      opt.value = item.id;
+      opt.textContent = item.ten_don_vi;
+      if (currentValue && currentValue === item.id) {
+        opt.selected = true;
+      }
+      parentId.appendChild(opt);
+    });
+  }
+
+  function syncParentField() {
+    if (!capDo || !parentId) return;
+
+    if (createScope === "TEAM_ONLY") {
+      capDo.value = "3";
+      parentId.disabled = false;
+      parentId.required = true;
+      renderParentOptions(roomOptions, "-- Chọn Phòng cha --");
+      return;
+    }
+
+    if (createScope === "ALL") {
+      if (capDo.value === "2") {
+        parentId.disabled = false;
+        parentId.required = true;
+        renderParentOptions(rootOptions, "-- Chọn Hội đồng thành viên --");
+      } else if (capDo.value === "3") {
+        parentId.disabled = false;
+        parentId.required = true;
+        renderParentOptions(roomOptions, "-- Chọn Phòng cha --");
+      } else {
+        parentId.value = "";
+        parentId.disabled = true;
+        parentId.required = false;
+        renderParentOptions([], "-- Chọn đơn vị cha --");
+      }
+      return;
+    }
+
+    parentId.value = "";
+    parentId.disabled = true;
+    parentId.required = false;
+    renderParentOptions([], "-- Chọn đơn vị cha --");
+  }
+
+  syncParentField();
+  if (capDo) {
+    capDo.addEventListener("change", syncParentField);
+  }
+});
+</script>
+{% endblock %}
